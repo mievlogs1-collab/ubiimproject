@@ -1,0 +1,29 @@
+# FILE: tools/docker/Dockerfile.canvas
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+COPY package.json turbo.json tsconfig.base.json ./
+COPY packages/types/package.json    ./packages/types/
+COPY packages/canvas/package.json   ./packages/canvas/
+
+RUN npm install --frozen-lockfile
+
+COPY packages/types/   ./packages/types/
+COPY packages/canvas/  ./packages/canvas/
+
+RUN npm run build --workspace=packages/types
+RUN npm run build --workspace=packages/canvas
+
+# ── Production: serve with nginx ────────────────────────────────────────────
+FROM nginx:1.25-alpine AS production
+
+COPY --from=builder /app/packages/canvas/dist /usr/share/nginx/html
+COPY tools/docker/nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s \
+  CMD wget -qO- http://localhost/health || exit 1
+
+CMD ["nginx", "-g", "daemon off;"]
