@@ -1,0 +1,67 @@
+# FILE: docker-compose.yml
+version: '3.8'
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: tools/docker/Dockerfile.api
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://ubiim:${DB_PASSWORD:-ubiim}@db:5432/ubiim
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - binary_data:/data/ubiim/binary
+      - git_storage:/tmp/ubiim-git
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       ubiim
+      POSTGRES_USER:     ubiim
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ubiim}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./packages/api/src/migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ubiim"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 512mb
+      --maxmemory-policy noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  pg_data:
+  redis_data:
+  binary_data:
+  git_storage:

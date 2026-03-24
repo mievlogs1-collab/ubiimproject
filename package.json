@@ -1,0 +1,17 @@
+{
+  "name": "ubiim",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "build":     "turbo run build",
+    "dev":       "turbo run dev --parallel",
+    "test":      "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "start":     "node packages/api/dist/index.js"
+  },
+  "devDependencies": {
+    "turbo":      "^2.0.0",
+    "typescript": "^5.4.0"
+  }
+}
